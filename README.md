@@ -1,14 +1,24 @@
 # Commandes du jour — app Android
 
-**Auteur : Hervé D.** Compagnon Android du module PrestaShop
+**Auteur : Hervé D.** Compagnon Android moderne (Jetpack Compose + Material 3) du module PrestaShop
 [commandesdujour-prestashop](https://github.com/gringo1er-rgb/commandesdujour-prestashop).
 
-- Commandes et clients du jour (sélecteur de date, tiré-pour-raîchir)
-- Barre du haut : total TTC réellement payé — jour et mois consultés
-- Fiche commande : produits, totaux, coordonnées (appel/e-mail directs), changement de statut avec e-mail client optionnel
-- Recherche globale (référence, nom, e-mail, téléphone)
-- Android 8.0+ (minSdk 26). Les APK signées sont dans les [releases](../../releases).
+## Nouveautés v2.0.0
+- Interface entièrement refondue en **Jetpack Compose + Material 3** avec thème clair / sombre / système inspiré du logo bleu nuit & cyan
+- **Cockpit KPI** en en-tête : CA payé du jour, CA payé du mois consulté, nombre de commandes et nouveaux clients
+- **Navigation rapide par date** : boutons jour précédent / suivant, sélecteur de date Material 3, retour rapide à aujourd'hui
+- **Filtres par statut** en un geste sur les commandes du jour et chargement fluide avec squelettes animés
+- **Fiche commande complète** : changement de statut via feuille modale colorée (avec envoi d'e-mail optionnel), fiche client avec actions rapides (appel, SMS, e-mail), adresse de livraison + itinéraire Maps + copie en un clic, articles détaillés avec références et prix unitaires, récapitulatif TTC, note mise en avant et timeline visuelle de l'historique
+- **Fiche client interactive** : feuille modale avec statistiques (commandes, total dépensé, newsletter) et actions rapides (appel, SMS, e-mail, copie)
+- **Recherche globale instantanée** (debounce en direct, filtres Commandes / Clients)
+- **Test de connexion complet** vérifiant à la fois l'accès à la boutique et la validité du token API
+- Compatible **Android 8.0+ (minSdk 26)** avec migration transparente des préférences existantes (`base_url`, `token`, `shop_name`)
 
 ## Build
-`gradle assembleRelease` avec `ANDROID_HOME`, et pour signer :
-`CDJ_SIGNING_FILE` / `CDJ_SIGNING_PASSWORD` (keystore hors du dépôt).
+```bash
+./gradlew assembleDebug
+```
+Pour générer une APK release signée :
+```bash
+CDJ_SIGNING_FILE=/chemin/keystore.jks CDJ_SIGNING_PASSWORD=... ./gradlew assembleRelease
+```
