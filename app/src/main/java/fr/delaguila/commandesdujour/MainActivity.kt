@@ -83,9 +83,32 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val subtitle = "Jour : ${fmtMap(json.optJSONObject("paid_by_currency"))}" +
-            " · Mois : ${fmtMap(json.optJSONObject("month_paid_by_currency"))}"
-        runOnUiThread { supportActionBar?.subtitle = subtitle }
+        val day = "Jour : ${fmtMap(json.optJSONObject("paid_by_currency"))}"
+        val month = "Mois : ${fmtMap(json.optJSONObject("month_paid_by_currency"))}"
+        runOnUiThread {
+            val d = findViewById<android.widget.TextView>(R.id.total_day)
+            val m = findViewById<android.widget.TextView>(R.id.total_month)
+            if (d != null && m != null) {
+                // repli si la largeur dépasse : réduction de la police plutôt que troncature
+                for ((tv, txt) in listOf(d to day, m to month)) {
+                    tv.text = txt
+                    tv.post {
+                        val wanted = 13f
+                        val available = tv.width - tv.paddingLeft - tv.paddingRight
+                        if (available > 0) {
+                            val p = tv.paint
+                            p.textSize = wanted * tv.resources.displayMetrics.scaledDensity
+                            val needed = p.measureText(txt)
+                            if (needed > available) {
+                                tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                                    wanted * tv.resources.displayMetrics.scaledDensity * available / needed)
+                            }
+                        }
+                    }
+                }
+            }
+            supportActionBar?.subtitle = null
+        }
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
