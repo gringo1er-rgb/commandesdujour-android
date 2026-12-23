@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Cdj" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#2E5BC5</item>
+    </style>
+
+    <style name="Theme.Cdj.WithBar" parent="Theme.Material3.DayNight">
+        <item name="colorPrimary">#2E5BC5</item>
+    </style>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Commandes du jour</string>
+    <string name="tab_orders">Commandes</string>
+    <string name="tab_customers">Clients</string>
+    <string name="action_date">Date</string>
+    <string name="action_search">Rechercher</string>
+    <string name="action_settings">Configuration</string>
+</resources>
