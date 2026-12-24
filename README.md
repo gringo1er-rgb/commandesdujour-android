@@ -5,6 +5,9 @@
 **Auteur : Hervé D.** Compagnon Android moderne (Jetpack Compose + Material 3) du module PrestaShop
 [commandesdujour-prestashop](https://github.com/gringo1er-rgb/commandesdujour-prestashop).
 
+## Nouveautés v2.1.0
+- **Widget d'écran d'accueil Android (4×2 redimensionnable)** : affiche en un coup d'œil le CA payé du jour, le CA payé du mois en cours, le nombre de commandes et de nouveaux clients du jour, avec un **bouton de rafraîchissement direct** et ouverture de l'application au toucher (synchronisation automatique avec l'app et toutes les 30 min)
+
 ## Nouveautés v2.0.0
 - Interface entièrement refondue en **Jetpack Compose + Material 3** avec thème clair / sombre / système inspiré du logo bleu nuit & cyan
 - **Cockpit KPI** en en-tête : CA payé du jour, CA payé du mois consulté, nombre de commandes et nouveaux clients

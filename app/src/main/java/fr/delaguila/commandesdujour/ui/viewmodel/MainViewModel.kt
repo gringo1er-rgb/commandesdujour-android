@@ -12,7 +12,9 @@ import fr.delaguila.commandesdujour.data.PrestaShopApi
 import fr.delaguila.commandesdujour.data.SearchResults
 import fr.delaguila.commandesdujour.data.ShopInfo
 import fr.delaguila.commandesdujour.data.ThemeMode
+import fr.delaguila.commandesdujour.data.WidgetSnapshot
 import fr.delaguila.commandesdujour.ui.util.Formatters
+import fr.delaguila.commandesdujour.widget.TodaySummaryWidgetProvider
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -245,6 +247,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     },
                 )
                 next
+            }
+
+            // Synchronise immédiatement le widget d'écran d'accueil lorsqu'on consulte aujourd'hui
+            if (_dashboard.value.selectedDate == LocalDate.now()) {
+                val orders = ordersRes.getOrNull()
+                if (orders != null) {
+                    val customersCount = customersRes.getOrNull()?.count
+                        ?: _dashboard.value.customers.size
+                    val today = LocalDate.now()
+                    prefs.saveWidgetSnapshot(
+                        WidgetSnapshot(
+                            date = Formatters.apiDate(today),
+                            dayTotalText = Formatters.formatCurrencyMap(orders.paidByCurrency),
+                            monthLabel = Formatters.formatMonthLabel(today),
+                            monthTotalText = Formatters.formatCurrencyMap(orders.monthPaidByCurrency),
+                            ordersCount = orders.count,
+                            customersCount = customersCount,
+                            updatedAt = TodaySummaryWidgetProvider.currentTimeLabel(),
+                        )
+                    )
+                    TodaySummaryWidgetProvider.pushCachedUpdate(getApplication())
+                }
             }
         }
     }
@@ -495,6 +519,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         loadDashboard(isRefresh = false)
         refreshShopNameQuietly()
+        TodaySummaryWidgetProvider.pushCachedUpdate(getApplication())
         return null
     }
 

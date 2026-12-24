@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Commandes du jour</string>
+    <string name="widget_description">Affiche le CA payé du jour et du mois, les commandes et les nouveaux clients avec actualisation rapide.</string>
+    <string name="widget_refresh_desc">Actualiser les valeurs du jour</string>
 </resources>
