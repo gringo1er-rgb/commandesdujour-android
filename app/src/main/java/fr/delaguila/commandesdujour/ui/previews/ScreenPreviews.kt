@@ -192,6 +192,7 @@ fun ConfigPreview() {
             canGoBack = true,
             onUrlChange = {},
             onTokenChange = {},
+            onOpenQrScanner = {},
             onTestConnection = {},
             onSave = { null },
             onThemeModeChange = {},

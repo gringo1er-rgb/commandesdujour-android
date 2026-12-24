@@ -27,6 +27,7 @@ import java.time.LocalDate
 
 sealed interface ScreenRoute {
     data class Config(val canGoBack: Boolean) : ScreenRoute
+    data object QrScanner : ScreenRoute
     data object Dashboard : ScreenRoute
     data class OrderDetail(val orderId: Int) : ScreenRoute
     data object Search : ScreenRoute
@@ -148,6 +149,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             testState = ConnectionTestState.Idle,
         )
         _backStack.update { it + ScreenRoute.Config(canGoBack = true) }
+    }
+
+    fun openQrScanner() {
+        _backStack.update { it + ScreenRoute.QrScanner }
+    }
+
+    fun applyScannedQr(url: String, token: String) {
+        _config.update {
+            it.copy(
+                url = url,
+                token = token,
+                testState = ConnectionTestState.Idle,
+            )
+        }
+        navigateBack()
+        testConnection()
     }
 
     fun navigateBack(): Boolean {

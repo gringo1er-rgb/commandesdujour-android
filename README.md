@@ -5,6 +5,9 @@
 **Auteur : Hervé D.** Compagnon Android moderne (Jetpack Compose + Material 3) du module PrestaShop
 [commandesdujour-prestashop](https://github.com/gringo1er-rgb/commandesdujour-prestashop).
 
+## Nouveautés v2.2.0
+- **Connexion instantanée par QR code** : bouton **Scanner un QR code PrestaShop** dans l'écran de connexion/paramètres (caméra CameraX + décodeur ZXing 100 % hors ligne, lampe torche intégrée). Remplit automatiquement l'adresse et le token générés par le module PrestaShop v1.4.0+ et lance immédiatement le test de connexion
+
 ## Nouveautés v2.1.0
 - **Widget d'écran d'accueil Android (4×2 redimensionnable)** : affiche en un coup d'œil le CA payé du jour, le CA payé du mois en cours, le nombre de commandes et de nouveaux clients du jour, avec un **bouton de rafraîchissement direct** et ouverture de l'application au toucher (synchronisation automatique avec l'app et toutes les 30 min)
 

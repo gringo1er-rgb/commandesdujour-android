@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -84,6 +85,7 @@ fun ConfigScreen(
     canGoBack: Boolean,
     onUrlChange: (String) -> Unit,
     onTokenChange: (String) -> Unit,
+    onOpenQrScanner: () -> Unit,
     onTestConnection: () -> Unit,
     onSave: () -> String?,
     onThemeModeChange: (ThemeMode) -> Unit,
@@ -160,6 +162,24 @@ fun ConfigScreen(
             // Formulaire connexion
             CdjCard {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    FilledTonalButton(
+                        onClick = onOpenQrScanner,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(vertical = 14.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.QrCodeScanner,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "Scanner un QR code PrestaShop",
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+
                     OutlinedTextField(
                         value = state.url,
                         onValueChange = onUrlChange,

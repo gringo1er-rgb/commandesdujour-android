@@ -20,6 +20,7 @@ import fr.delaguila.commandesdujour.data.ThemeMode
 import fr.delaguila.commandesdujour.ui.screens.ConfigScreen
 import fr.delaguila.commandesdujour.ui.screens.DashboardScreen
 import fr.delaguila.commandesdujour.ui.screens.OrderDetailScreen
+import fr.delaguila.commandesdujour.ui.screens.QrScannerScreen
 import fr.delaguila.commandesdujour.ui.screens.SearchScreen
 import fr.delaguila.commandesdujour.ui.theme.CommandesDuJourTheme
 import fr.delaguila.commandesdujour.ui.viewmodel.MainViewModel
@@ -113,9 +114,15 @@ private fun CommandesDuJourApp(viewModel: MainViewModel) {
                 canGoBack = route.canGoBack,
                 onUrlChange = viewModel::onConfigUrlChange,
                 onTokenChange = viewModel::onConfigTokenChange,
+                onOpenQrScanner = viewModel::openQrScanner,
                 onTestConnection = viewModel::testConnection,
                 onSave = viewModel::saveConfiguration,
                 onThemeModeChange = viewModel::setThemeMode,
+                onBack = { viewModel.navigateBack() },
+            )
+
+            is ScreenRoute.QrScanner -> QrScannerScreen(
+                onScanned = { qr -> viewModel.applyScannedQr(qr.url, qr.token) },
                 onBack = { viewModel.navigateBack() },
             )
         }
