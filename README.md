@@ -1,5 +1,7 @@
 # Commandes du jour — app Android
 
+![Commandes du jour v2.0 — Cockpit Android pour PrestaShop 9](docs/banner-v2.0.0.png)
+
 **Auteur : Hervé D.** Compagnon Android moderne (Jetpack Compose + Material 3) du module PrestaShop
 [commandesdujour-prestashop](https://github.com/gringo1er-rgb/commandesdujour-prestashop).
 
