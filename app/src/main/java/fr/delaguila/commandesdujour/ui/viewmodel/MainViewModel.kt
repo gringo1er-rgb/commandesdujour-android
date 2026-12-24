@@ -13,6 +13,8 @@ import fr.delaguila.commandesdujour.data.SearchResults
 import fr.delaguila.commandesdujour.data.ShopInfo
 import fr.delaguila.commandesdujour.data.ThemeMode
 import fr.delaguila.commandesdujour.data.WidgetSnapshot
+import fr.delaguila.commandesdujour.notifications.OrderNotificationManager
+import fr.delaguila.commandesdujour.notifications.OrderNotificationScheduler
 import fr.delaguila.commandesdujour.ui.util.Formatters
 import fr.delaguila.commandesdujour.widget.TodaySummaryWidgetProvider
 import kotlinx.coroutines.Job
@@ -85,6 +87,12 @@ data class ConfigUiState(
     val testState: ConnectionTestState = ConnectionTestState.Idle,
 )
 
+data class NotificationSettingsUiState(
+    val enabled: Boolean = false,
+    val intervalMinutes: Int = Prefs.DEFAULT_NOTIF_INTERVAL_MINUTES,
+    val quietHoursEnabled: Boolean = false,
+)
+
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = Prefs(application)
     private val api = PrestaShopApi(
@@ -116,12 +124,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
     val config: StateFlow<ConfigUiState> = _config.asStateFlow()
 
+    private val _notificationSettings = MutableStateFlow(
+        NotificationSettingsUiState(
+            enabled = prefs.notificationsEnabled,
+            intervalMinutes = prefs.notificationIntervalMinutes,
+            quietHoursEnabled = prefs.quietHoursEnabled,
+        )
+    )
+    val notificationSettings: StateFlow<NotificationSettingsUiState> = _notificationSettings.asStateFlow()
+
     private var dashboardJob: Job? = null
     private var detailJob: Job? = null
     private var searchJob: Job? = null
     private var cachedStatuses: List<OrderStatus> = emptyList()
 
     init {
+        OrderNotificationScheduler.sync(application)
         if (prefs.isConfigured()) {
             loadDashboard(isRefresh = false)
             refreshShopNameQuietly()
@@ -172,6 +190,65 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (current.size <= 1) return false
         _backStack.value = current.dropLast(1)
         return true
+    }
+
+    fun openOrderFromNotification(orderId: Int) {
+        if (!prefs.isConfigured() || orderId <= 0) return
+        _backStack.value = listOf(ScreenRoute.Dashboard, ScreenRoute.OrderDetail(orderId))
+        _dashboard.update {
+            it.copy(
+                selectedDate = LocalDate.now(),
+                selectedStatusFilter = null,
+            )
+        }
+        loadDashboard(isRefresh = true)
+        loadOrderDetail(orderId)
+    }
+
+    fun openTodayFromNotification() {
+        if (!prefs.isConfigured()) return
+        _backStack.value = listOf(ScreenRoute.Dashboard)
+        _dashboard.update {
+            it.copy(
+                selectedDate = LocalDate.now(),
+                selectedStatusFilter = null,
+            )
+        }
+        loadDashboard(isRefresh = true)
+    }
+
+    // -------------------------------------------------------------------------
+    // Notifications
+    // -------------------------------------------------------------------------
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        prefs.notificationsEnabled = enabled
+        if (enabled) {
+            val dash = _dashboard.value
+            if (dash.selectedDate == LocalDate.now() && !dash.isLoading && dash.ordersError == null) {
+                val maxId = dash.orders.maxOfOrNull { it.idOrder } ?: 0
+                if (prefs.lastNotifiedOrderId < maxId) {
+                    prefs.lastNotifiedOrderId = maxId
+                }
+            }
+        }
+        _notificationSettings.update { it.copy(enabled = enabled) }
+        OrderNotificationScheduler.sync(getApplication())
+    }
+
+    fun setNotificationInterval(minutes: Int) {
+        prefs.notificationIntervalMinutes = minutes
+        _notificationSettings.update { it.copy(intervalMinutes = prefs.notificationIntervalMinutes) }
+        OrderNotificationScheduler.sync(getApplication())
+    }
+
+    fun setQuietHoursEnabled(enabled: Boolean) {
+        prefs.quietHoursEnabled = enabled
+        _notificationSettings.update { it.copy(quietHoursEnabled = enabled) }
+    }
+
+    fun sendTestNotification(): Boolean {
+        return OrderNotificationManager.showTestNotification(getApplication(), prefs.shopName)
     }
 
     // -------------------------------------------------------------------------
@@ -285,6 +362,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     )
                     TodaySummaryWidgetProvider.pushCachedUpdate(getApplication())
+
+                    // Avance le curseur de notification pour les commandes déjà consultées dans l'app
+                    if (prefs.notificationsEnabled) {
+                        val maxOrderId = orders.orders.maxOfOrNull { it.idOrder } ?: 0
+                        if (prefs.lastNotifiedOrderId < maxOrderId) {
+                            prefs.lastNotifiedOrderId = maxOrderId
+                        }
+                    }
                 }
             }
         }
@@ -522,8 +607,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (token.isBlank()) {
             return "Le token API est requis."
         }
+        val shopChanged = !prefs.baseUrl.equals(url, ignoreCase = true)
         prefs.baseUrl = url
         prefs.token = token
+        if (shopChanged) {
+            prefs.resetNotificationCursor()
+        }
         cachedStatuses = emptyList()
         _backStack.value = listOf(ScreenRoute.Dashboard)
         _dashboard.update {
@@ -537,6 +626,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         loadDashboard(isRefresh = false)
         refreshShopNameQuietly()
         TodaySummaryWidgetProvider.pushCachedUpdate(getApplication())
+        OrderNotificationScheduler.sync(getApplication())
         return null
     }
 

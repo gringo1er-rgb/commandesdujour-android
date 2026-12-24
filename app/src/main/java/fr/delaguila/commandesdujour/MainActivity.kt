@@ -1,5 +1,6 @@
 package fr.delaguila.commandesdujour
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -17,6 +18,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.delaguila.commandesdujour.data.ThemeMode
+import fr.delaguila.commandesdujour.notifications.OrderNotificationManager
 import fr.delaguila.commandesdujour.ui.screens.ConfigScreen
 import fr.delaguila.commandesdujour.ui.screens.DashboardScreen
 import fr.delaguila.commandesdujour.ui.screens.OrderDetailScreen
@@ -32,6 +34,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        OrderNotificationManager.ensureChannel(this)
+        handleNotificationIntent(intent)
 
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -58,6 +62,26 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotificationIntent(intent)
+    }
+
+    private fun handleNotificationIntent(intent: Intent?) {
+        if (intent == null) return
+        val orderId = intent.getIntExtra(OrderNotificationManager.EXTRA_OPEN_ORDER_ID, -1)
+        val fromNotification = intent.getBooleanExtra(OrderNotificationManager.EXTRA_FROM_NOTIFICATION, false)
+        if (orderId > 0) {
+            intent.removeExtra(OrderNotificationManager.EXTRA_OPEN_ORDER_ID)
+            intent.removeExtra(OrderNotificationManager.EXTRA_FROM_NOTIFICATION)
+            viewModel.openOrderFromNotification(orderId)
+        } else if (fromNotification) {
+            intent.removeExtra(OrderNotificationManager.EXTRA_FROM_NOTIFICATION)
+            viewModel.openTodayFromNotification()
+        }
+    }
 }
 
 @Composable
@@ -68,6 +92,7 @@ private fun CommandesDuJourApp(viewModel: MainViewModel) {
     val detailState by viewModel.orderDetail.collectAsStateWithLifecycle()
     val searchState by viewModel.search.collectAsStateWithLifecycle()
     val configState by viewModel.config.collectAsStateWithLifecycle()
+    val notificationSettings by viewModel.notificationSettings.collectAsStateWithLifecycle()
 
     val currentRoute = backStack.last()
 
@@ -111,6 +136,7 @@ private fun CommandesDuJourApp(viewModel: MainViewModel) {
             is ScreenRoute.Config -> ConfigScreen(
                 state = configState,
                 themeMode = themeMode,
+                notificationSettings = notificationSettings,
                 canGoBack = route.canGoBack,
                 onUrlChange = viewModel::onConfigUrlChange,
                 onTokenChange = viewModel::onConfigTokenChange,
@@ -118,6 +144,10 @@ private fun CommandesDuJourApp(viewModel: MainViewModel) {
                 onTestConnection = viewModel::testConnection,
                 onSave = viewModel::saveConfiguration,
                 onThemeModeChange = viewModel::setThemeMode,
+                onNotificationsEnabledChange = viewModel::setNotificationsEnabled,
+                onNotificationIntervalChange = viewModel::setNotificationInterval,
+                onQuietHoursEnabledChange = viewModel::setQuietHoursEnabled,
+                onSendTestNotification = viewModel::sendTestNotification,
                 onBack = { viewModel.navigateBack() },
             )
 

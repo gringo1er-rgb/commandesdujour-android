@@ -18,6 +18,7 @@ import fr.delaguila.commandesdujour.ui.screens.OrderDetailScreen
 import fr.delaguila.commandesdujour.ui.theme.CommandesDuJourTheme
 import fr.delaguila.commandesdujour.ui.viewmodel.ConfigUiState
 import fr.delaguila.commandesdujour.ui.viewmodel.DashboardUiState
+import fr.delaguila.commandesdujour.ui.viewmodel.NotificationSettingsUiState
 import fr.delaguila.commandesdujour.ui.viewmodel.OrderDetailUiState
 import java.time.LocalDate
 
@@ -189,6 +190,11 @@ fun ConfigPreview() {
         ConfigScreen(
             state = ConfigUiState(url = "https://ma-boutique.fr", token = "cdj-1234567890"),
             themeMode = ThemeMode.DARK,
+            notificationSettings = NotificationSettingsUiState(
+                enabled = true,
+                intervalMinutes = 15,
+                quietHoursEnabled = true,
+            ),
             canGoBack = true,
             onUrlChange = {},
             onTokenChange = {},
@@ -196,6 +202,10 @@ fun ConfigPreview() {
             onTestConnection = {},
             onSave = { null },
             onThemeModeChange = {},
+            onNotificationsEnabledChange = {},
+            onNotificationIntervalChange = {},
+            onQuietHoursEnabledChange = {},
+            onSendTestNotification = { true },
             onBack = {},
         )
     }

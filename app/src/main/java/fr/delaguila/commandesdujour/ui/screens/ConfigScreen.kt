@@ -1,5 +1,11 @@
 package fr.delaguila.commandesdujour.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
@@ -30,7 +37,9 @@ import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -38,14 +47,17 @@ import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,6 +71,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -66,8 +79,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import fr.delaguila.commandesdujour.BuildConfig
 import fr.delaguila.commandesdujour.data.ThemeMode
+import fr.delaguila.commandesdujour.notifications.OrderNotificationScheduler
 import fr.delaguila.commandesdujour.ui.components.CdjCard
 import fr.delaguila.commandesdujour.ui.theme.DeepMarine
 import fr.delaguila.commandesdujour.ui.theme.ElectricCyan
@@ -76,12 +92,14 @@ import fr.delaguila.commandesdujour.ui.theme.SuccessGreen
 import fr.delaguila.commandesdujour.ui.theme.SuccessGreenDark
 import fr.delaguila.commandesdujour.ui.viewmodel.ConfigUiState
 import fr.delaguila.commandesdujour.ui.viewmodel.ConnectionTestState
+import fr.delaguila.commandesdujour.ui.viewmodel.NotificationSettingsUiState
 import kotlinx.coroutines.launch
 
 @Composable
 fun ConfigScreen(
     state: ConfigUiState,
     themeMode: ThemeMode,
+    notificationSettings: NotificationSettingsUiState,
     canGoBack: Boolean,
     onUrlChange: (String) -> Unit,
     onTokenChange: (String) -> Unit,
@@ -89,12 +107,33 @@ fun ConfigScreen(
     onTestConnection: () -> Unit,
     onSave: () -> String?,
     onThemeModeChange: (ThemeMode) -> Unit,
+    onNotificationsEnabledChange: (Boolean) -> Unit,
+    onNotificationIntervalChange: (Int) -> Unit,
+    onQuietHoursEnabledChange: (Boolean) -> Unit,
+    onSendTestNotification: () -> Boolean,
     onBack: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var tokenVisible by remember { mutableStateOf(false) }
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            onNotificationsEnabledChange(true)
+            scope.launch {
+                snackbarHostState.showSnackbar("Notifications activées pour les nouvelles commandes.")
+            }
+        } else {
+            onNotificationsEnabledChange(false)
+            scope.launch {
+                snackbarHostState.showSnackbar("Permission refusée. Autorisez les notifications dans les paramètres Android.")
+            }
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -318,6 +357,184 @@ fun ConfigScreen(
                             }
                         }
                         else -> Unit
+                    }
+                }
+            }
+
+            // Notifications nouvelles commandes
+            CdjCard {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Rounded.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "Notifications commandes",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Alerte en arrière-plan dès qu'une nouvelle commande arrive",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = notificationSettings.enabled,
+                            onCheckedChange = { wantEnabled ->
+                                if (!wantEnabled) {
+                                    onNotificationsEnabledChange(false)
+                                } else if (
+                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.POST_NOTIFICATIONS,
+                                    ) != PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    onNotificationsEnabledChange(true)
+                                    if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar("Les notifications sont bloquées dans les réglages système Android.")
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    }
+
+                    AnimatedVisibility(visible = notificationSettings.enabled) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Schedule,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = "Fréquence de vérification",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                OrderNotificationScheduler.AVAILABLE_INTERVALS_MINUTES.forEach { minutes ->
+                                    val selected = notificationSettings.intervalMinutes == minutes
+                                    val label = if (minutes >= 60) "${minutes / 60} h" else "$minutes min"
+                                    Surface(
+                                        onClick = { onNotificationIntervalChange(minutes) },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                        },
+                                        border = if (selected) {
+                                            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                                        } else null,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.padding(vertical = 10.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                ),
+                                                color = if (selected) {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Bedtime,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Heures silencieuses (22h – 08h)",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = "Suspend les alertes la nuit, rattrapage à 08h",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Switch(
+                                    checked = notificationSettings.quietHoursEnabled,
+                                    onCheckedChange = onQuietHoursEnabledChange,
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    val sent = onSendTestNotification()
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            if (sent) "Notification de test envoyée."
+                                            else "Impossible d'envoyer : vérifiez l'autorisation notifications dans Android."
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Text("Envoyer une notification de test")
+                            }
+
+                            Text(
+                                text = "Contrôle 100 % local sans serveur tiers (minimum Android : 15 min). Met également à jour le widget d'écran d'accueil.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }

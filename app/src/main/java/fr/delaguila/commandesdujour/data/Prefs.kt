@@ -45,6 +45,35 @@ class Prefs(context: Context) {
             prefs.edit().putString(KEY_THEME, value.key).apply()
         }
 
+    var notificationsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_NOTIF_ENABLED, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_NOTIF_ENABLED, value).apply()
+        }
+
+    var notificationIntervalMinutes: Int
+        get() = prefs.getInt(KEY_NOTIF_INTERVAL, DEFAULT_NOTIF_INTERVAL_MINUTES)
+            .coerceIn(15, 180)
+        set(value) {
+            prefs.edit().putInt(KEY_NOTIF_INTERVAL, value.coerceIn(15, 180)).apply()
+        }
+
+    var quietHoursEnabled: Boolean
+        get() = prefs.getBoolean(KEY_NOTIF_QUIET_HOURS, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_NOTIF_QUIET_HOURS, value).apply()
+        }
+
+    var lastNotifiedOrderId: Int
+        get() = prefs.getInt(KEY_NOTIF_LAST_ORDER_ID, UNINITIALIZED_ORDER_ID)
+        set(value) {
+            prefs.edit().putInt(KEY_NOTIF_LAST_ORDER_ID, value).apply()
+        }
+
+    fun resetNotificationCursor() {
+        prefs.edit().putInt(KEY_NOTIF_LAST_ORDER_ID, UNINITIALIZED_ORDER_ID).apply()
+    }
+
     fun isConfigured(): Boolean = baseUrl.isNotBlank() && token.isNotBlank()
 
     fun saveWidgetSnapshot(snapshot: WidgetSnapshot) {
@@ -86,5 +115,13 @@ class Prefs(context: Context) {
         private const val KEY_W_ORDERS_COUNT = "widget_orders_count"
         private const val KEY_W_CUSTOMERS_COUNT = "widget_customers_count"
         private const val KEY_W_UPDATED_AT = "widget_updated_at"
+
+        private const val KEY_NOTIF_ENABLED = "notif_enabled"
+        private const val KEY_NOTIF_INTERVAL = "notif_interval_minutes"
+        private const val KEY_NOTIF_QUIET_HOURS = "notif_quiet_hours"
+        private const val KEY_NOTIF_LAST_ORDER_ID = "notif_last_order_id"
+
+        const val DEFAULT_NOTIF_INTERVAL_MINUTES = 15
+        const val UNINITIALIZED_ORDER_ID = -1
     }
 }
