@@ -1,6 +1,7 @@
 package fr.delaguila.commandesdujour.ui.viewmodel
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import fr.delaguila.commandesdujour.data.CustomerSummary
@@ -16,7 +17,9 @@ import fr.delaguila.commandesdujour.data.WidgetSnapshot
 import fr.delaguila.commandesdujour.notifications.OrderNotificationManager
 import fr.delaguila.commandesdujour.notifications.OrderNotificationScheduler
 import fr.delaguila.commandesdujour.ui.util.Formatters
+import fr.delaguila.commandesdujour.ui.util.InvoiceFileHelper
 import fr.delaguila.commandesdujour.widget.TodaySummaryWidgetProvider
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -25,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 sealed interface ScreenRoute {
@@ -56,6 +60,12 @@ data class DashboardUiState(
         }
 }
 
+data class InvoiceReadyEvent(
+    val uri: Uri,
+    val filename: String,
+    val shareOnly: Boolean,
+)
+
 data class OrderDetailUiState(
     val orderId: Int = 0,
     val isLoading: Boolean = true,
@@ -63,6 +73,8 @@ data class OrderDetailUiState(
     val error: String? = null,
     val statuses: List<OrderStatus> = emptyList(),
     val isUpdatingStatus: Boolean = false,
+    val isDownloadingInvoice: Boolean = false,
+    val pendingInvoiceAction: InvoiceReadyEvent? = null,
     val feedbackMessage: String? = null,
     val feedbackIsError: Boolean = false,
 )
@@ -473,6 +485,62 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearDetailFeedback() {
         _orderDetail.update { it.copy(feedbackMessage = null) }
+    }
+
+    fun downloadInvoice(shareOnly: Boolean = false) {
+        val idOrder = _orderDetail.value.orderId
+        if (idOrder <= 0 || _orderDetail.value.isDownloadingInvoice) return
+
+        _orderDetail.update {
+            it.copy(isDownloadingInvoice = true, feedbackMessage = null)
+        }
+        viewModelScope.launch {
+            runCatching {
+                val downloaded = api.downloadInvoice(idOrder)
+                withContext(Dispatchers.IO) {
+                    InvoiceFileHelper.saveInvoicePdf(
+                        context = getApplication(),
+                        rawFilename = downloaded.filename,
+                        bytes = downloaded.bytes,
+                    )
+                }
+            }.fold(
+                onSuccess = { saved ->
+                    val feedback = if (!shareOnly && saved.savedToPublicDownloads) {
+                        "Facture enregistrée dans Téléchargements (${saved.filename})"
+                    } else if (!shareOnly) {
+                        "Facture prête (${saved.filename})"
+                    } else {
+                        null
+                    }
+                    _orderDetail.update {
+                        it.copy(
+                            isDownloadingInvoice = false,
+                            pendingInvoiceAction = InvoiceReadyEvent(
+                                uri = saved.shareUri,
+                                filename = saved.filename,
+                                shareOnly = shareOnly,
+                            ),
+                            feedbackMessage = feedback,
+                            feedbackIsError = false,
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _orderDetail.update {
+                        it.copy(
+                            isDownloadingInvoice = false,
+                            feedbackMessage = err.message ?: "Impossible de télécharger la facture.",
+                            feedbackIsError = true,
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun consumePendingInvoiceAction() {
+        _orderDetail.update { it.copy(pendingInvoiceAction = null) }
     }
 
     // -------------------------------------------------------------------------

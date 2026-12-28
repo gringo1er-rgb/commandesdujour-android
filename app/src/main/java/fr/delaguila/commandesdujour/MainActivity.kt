@@ -122,6 +122,8 @@ private fun CommandesDuJourApp(viewModel: MainViewModel) {
                 onBack = { viewModel.navigateBack() },
                 onReload = viewModel::reloadOrderDetail,
                 onUpdateStatus = viewModel::updateOrderStatus,
+                onDownloadInvoice = viewModel::downloadInvoice,
+                onConsumeInvoiceAction = viewModel::consumePendingInvoiceAction,
                 onClearFeedback = viewModel::clearDetailFeedback,
             )
 

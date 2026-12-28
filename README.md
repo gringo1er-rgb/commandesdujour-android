@@ -5,6 +5,9 @@
 **Auteur : Hervé D.** Compagnon Android moderne (Jetpack Compose + Material 3) du module PrestaShop
 [commandesdujour-prestashop](https://github.com/gringo1er-rgb/commandesdujour-prestashop).
 
+## Nouveautés v2.4.0
+- **Téléchargement & partage de facture PDF** : sur la fiche d'une commande disposant d'une facture (module PrestaShop v1.5.0+), télécharge le PDF officiel PrestaShop dans **Téléchargements**, l'ouvre directement dans votre lecteur PDF ou le partage (e-mail, WhatsApp, Drive…) en un toucher
+
 ## Nouveautés v2.3.0
 - **Notifications de nouvelles commandes (100 % local via `WorkManager`)** : vérification périodique en arrière-plan (15 min, 30 min ou 1 h) sans serveur tiers ni compte Firebase, option **heures silencieuses (22h – 08h)**, bouton de notification de test, ouverture directe de la fiche commande (ou du cockpit du jour) au toucher, et mise à jour automatique du widget d'écran d'accueil
 

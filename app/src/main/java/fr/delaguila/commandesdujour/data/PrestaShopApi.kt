@@ -66,6 +66,76 @@ class PrestaShopApi(
         return parseOrderDetail(json.getJSONObject("order"))
     }
 
+    suspend fun downloadInvoice(idOrder: Int): DownloadedInvoice = withContext(Dispatchers.IO) {
+        val baseUrl = baseUrlProvider().trim().trimEnd('/')
+        if (baseUrl.isBlank()) {
+            throw ApiException("Aucune URL de boutique configurée.")
+        }
+        val token = tokenProvider().trim()
+        val urlStr = "$baseUrl/index.php?fc=module&module=commandesdujour&controller=api&action=invoice&id_order=$idOrder"
+
+        val conn = try {
+            URL(urlStr).openConnection() as HttpURLConnection
+        } catch (e: Exception) {
+            throw ApiException("URL invalide : ${e.message}")
+        }
+
+        try {
+            conn.requestMethod = "GET"
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 30_000
+            conn.instanceFollowRedirects = true
+            if (token.isNotEmpty()) {
+                conn.setRequestProperty("X-Api-Token", token)
+            }
+            conn.setRequestProperty("Accept", "application/pdf, application/json")
+
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
+            val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
+
+            if (code in 200..299 && isPdfBytes(bytes)) {
+                val disposition = conn.getHeaderField("Content-Disposition")
+                val filename = parseContentDispositionFilename(disposition, "facture-commande-$idOrder.pdf")
+                return@withContext DownloadedInvoice(filename = filename, bytes = bytes)
+            }
+
+            val text = bytes.toString(Charsets.UTF_8)
+            val parsedError = try {
+                val json = JSONObject(text)
+                val errCode = json.optString("error")
+                val msg = json.optString("message")
+                if (code == 400 && errCode == "bad_request" && msg.contains("Action inconnue", ignoreCase = true)) {
+                    "Mettez à jour le module PrestaShop (v1.5.0+) pour télécharger les factures PDF."
+                } else {
+                    msg.ifBlank { null }
+                }
+            } catch (_: Exception) {
+                null
+            }
+
+            throw ApiException(
+                parsedError ?: when (code) {
+                    401 -> "Token refusé par la boutique (401)."
+                    403 -> "Accès refusé par la boutique (403)."
+                    404 -> "Aucune facture disponible pour cette commande."
+                    else -> "Impossible de récupérer la facture PDF (HTTP $code)."
+                },
+                code,
+            )
+        } catch (e: ApiException) {
+            throw e
+        } catch (_: UnknownHostException) {
+            throw ApiException("Boutique injoignable. Vérifiez votre connexion ou l'URL.")
+        } catch (_: SocketTimeoutException) {
+            throw ApiException("Délai d'attente dépassé lors du téléchargement de la facture.")
+        } catch (e: IOException) {
+            throw ApiException("Erreur réseau : ${e.localizedMessage ?: "connexion interrompue"}")
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     suspend fun getStatuses(overrideUrl: String? = null, overrideToken: String? = null): List<OrderStatus> {
         val json = request(
             action = "statuses",
@@ -226,6 +296,23 @@ class PrestaShopApi(
                 "$k=${URLEncoder.encode(v, "UTF-8")}"
             }
 
+        internal fun isPdfBytes(bytes: ByteArray): Boolean =
+            bytes.size >= 4 &&
+                bytes[0] == '%'.code.toByte() &&
+                bytes[1] == 'P'.code.toByte() &&
+                bytes[2] == 'D'.code.toByte() &&
+                bytes[3] == 'F'.code.toByte()
+
+        internal fun parseContentDispositionFilename(header: String?, fallback: String): String {
+            if (header.isNullOrBlank()) return fallback
+            val quoted = Regex("""filename\s*=\s*"([^"]+)"""", RegexOption.IGNORE_CASE)
+                .find(header)?.groupValues?.getOrNull(1)
+            val bare = Regex("""filename\s*=\s*([^;\s]+)""", RegexOption.IGNORE_CASE)
+                .find(header)?.groupValues?.getOrNull(1)
+            val candidate = (quoted ?: bare)?.trim().orEmpty()
+            return if (candidate.isNotBlank()) candidate else fallback
+        }
+
         internal fun parseCurrencyMap(obj: JSONObject?): Map<String, Double> {
             if (obj == null) return emptyMap()
             val map = linkedMapOf<String, Double>()
@@ -325,6 +412,9 @@ class PrestaShopApi(
                 currency = o.optString("currency", "EUR"),
                 note = o.optString("note"),
                 carrier = o.optString("carrier"),
+                hasInvoice = o.optBoolean("has_invoice", false),
+                invoiceNumber = o.optString("invoice_number"),
+                invoiceDate = o.optString("invoice_date"),
                 customer = customer,
                 deliveryAddress = parseAddress(o.optJSONObject("delivery_address")),
                 invoiceAddress = parseAddress(o.optJSONObject("invoice_address")),

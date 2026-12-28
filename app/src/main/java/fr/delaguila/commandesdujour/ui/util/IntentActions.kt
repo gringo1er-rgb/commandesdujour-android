@@ -52,6 +52,33 @@ object IntentActions {
         Toast.makeText(context, confirmation, Toast.LENGTH_SHORT).show()
     }
 
+    fun openPdf(context: Context, uri: Uri, filename: String) {
+        val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/pdf")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newRawUri(filename, uri)
+        }
+        try {
+            context.startActivity(viewIntent)
+        } catch (_: Exception) {
+            // Aucun lecteur PDF dédié installé : propose le menu de partage Android
+            sharePdf(context, uri, filename)
+        }
+    }
+
+    fun sharePdf(context: Context, uri: Uri, filename: String) {
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, filename)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newRawUri(filename, uri)
+        }
+        runSafely(context) {
+            context.startActivity(Intent.createChooser(sendIntent, "Partager la facture"))
+        }
+    }
+
     private fun runSafely(context: Context, block: () -> Unit) {
         try {
             block()

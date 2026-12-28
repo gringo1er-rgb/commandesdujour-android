@@ -105,6 +105,9 @@ data class OrderDetail(
     val currency: String,
     val note: String,
     val carrier: String,
+    val hasInvoice: Boolean = false,
+    val invoiceNumber: String = "",
+    val invoiceDate: String = "",
     val customer: OrderCustomer?,
     val deliveryAddress: OrderAddress?,
     val invoiceAddress: OrderAddress?,
@@ -247,3 +250,8 @@ data class SearchResults(
 ) {
     val isEmpty: Boolean get() = orders.isEmpty() && customers.isEmpty()
 }
+
+data class DownloadedInvoice(
+    val filename: String,
+    val bytes: ByteArray,
+)

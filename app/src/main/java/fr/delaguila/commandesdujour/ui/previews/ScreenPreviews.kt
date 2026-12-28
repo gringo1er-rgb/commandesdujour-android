@@ -143,6 +143,9 @@ fun OrderDetailPreview() {
                     currency = "EUR",
                     note = "Livraison souhaitée avant vendredi",
                     carrier = "Colissimo Domicile",
+                    hasInvoice = true,
+                    invoiceNumber = "#FA000142",
+                    invoiceDate = "2026-12-23 14:23:10",
                     customer = OrderCustomer(
                         idCustomer = 55,
                         firstname = "Camille",
@@ -178,6 +181,8 @@ fun OrderDetailPreview() {
             onBack = {},
             onReload = {},
             onUpdateStatus = { _, _ -> },
+            onDownloadInvoice = {},
+            onConsumeInvoiceAction = {},
             onClearFeedback = {},
         )
     }

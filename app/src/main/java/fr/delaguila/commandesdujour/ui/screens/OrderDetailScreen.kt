@@ -36,14 +36,17 @@ import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Receipt
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -105,6 +108,8 @@ fun OrderDetailScreen(
     onBack: () -> Unit,
     onReload: () -> Unit,
     onUpdateStatus: (idOrderState: Int, sendEmail: Boolean) -> Unit,
+    onDownloadInvoice: (shareOnly: Boolean) -> Unit,
+    onConsumeInvoiceAction: () -> Unit,
     onClearFeedback: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -115,6 +120,16 @@ fun OrderDetailScreen(
         val msg = state.feedbackMessage ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(msg)
         onClearFeedback()
+    }
+
+    LaunchedEffect(state.pendingInvoiceAction) {
+        val event = state.pendingInvoiceAction ?: return@LaunchedEffect
+        onConsumeInvoiceAction()
+        if (event.shareOnly) {
+            IntentActions.sharePdf(context, event.uri, event.filename)
+        } else {
+            IntentActions.openPdf(context, event.uri, event.filename)
+        }
     }
 
     Scaffold(
@@ -201,8 +216,10 @@ fun OrderDetailScreen(
                         detail = detail,
                         stateColor = resolvedColor,
                         isUpdatingStatus = state.isUpdatingStatus,
+                        isDownloadingInvoice = state.isDownloadingInvoice,
                         canChangeStatus = state.statuses.isNotEmpty(),
                         onOpenStatusPicker = { showStatusSheet = true },
+                        onDownloadInvoice = onDownloadInvoice,
                     )
                 }
             }
@@ -229,8 +246,10 @@ private fun OrderDetailBody(
     detail: OrderDetail,
     stateColor: String,
     isUpdatingStatus: Boolean,
+    isDownloadingInvoice: Boolean,
     canChangeStatus: Boolean,
     onOpenStatusPicker: () -> Unit,
+    onDownloadInvoice: (shareOnly: Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -305,6 +324,57 @@ private fun OrderDetailBody(
                         Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Changer le statut")
+                    }
+                }
+
+                if (detail.hasInvoice) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FilledTonalButton(
+                            onClick = { onDownloadInvoice(false) },
+                            enabled = !isDownloadingInvoice,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(vertical = 12.dp),
+                        ) {
+                            if (isDownloadingInvoice) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text("Téléchargement…")
+                            } else {
+                                Icon(
+                                    Icons.Rounded.PictureAsPdf,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                val label = if (detail.invoiceNumber.isNotBlank()) {
+                                    "Facture ${detail.invoiceNumber}"
+                                } else {
+                                    "Télécharger la facture"
+                                }
+                                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+
+                        FilledTonalIconButton(
+                            onClick = { onDownloadInvoice(true) },
+                            enabled = !isDownloadingInvoice,
+                            modifier = Modifier.size(48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Icon(
+                                Icons.Rounded.Share,
+                                contentDescription = "Partager la facture PDF",
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                 }
             }
